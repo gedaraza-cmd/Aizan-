@@ -1,19 +1,36 @@
-name: Build Aizan Setup
+name: Build Aizan Telegram APK
 on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
+workflow_dispatch:
+push:
+branches: [ main ]
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check secrets and patch
-        env:
-          TG_API_ID: ${{ secrets.TG_API_ID }}
-          TG_API_HASH: ${{ secrets.TG_API_HASH }}
-        run: |
-          test -f patch/apply_aizan_toggle.py
-          test -n "$TG_API_ID"
-          test -n "$TG_API_HASH"
-          echo "Patch and secrets verified."
+build-apk:
+runs-on: ubuntu-latest
+steps:
+  - uses: actions/checkout@v4
+    with:
+      path: aizan-repo
+  - uses: actions/checkout@v4
+    with:
+      repository: DrKLO/Telegram
+      depth: 1
+      path: telegram-src
+  - uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: "17"
+  - env:
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+    run: |
+      test -n "$TG_API_ID" && test -n "$TG_API_HASH"
+      python3 aizan-repo/patch/apply_aizan_toggle.py telegram-src
+  - working-directory: telegram-src
+    run: |
+      chmod +x gradlew
+      ./gradlew :TMessagesProj:assembleFatApk --no-daemon
+  - uses: actions/upload-artifact@v4
+    with:
+      name: aizan-telegram-apk
+      path: telegram-src/TMessagesProj/build/outputs/apk/**/*.apk
+      if-no-files-found: warn

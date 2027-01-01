@@ -1,52 +1,18 @@
-#!/usr/bin/env python3
 import os, sys
-
-REPO = sys.argv[1] if len(sys.argv) > 1 else "."
-SHARED = os.path.join(REPO, "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java")
-JAVA = os.path.join(REPO, "TMessagesProj/src/main/java/org/telegram/messenger/voip/CallAudioDevice.java")
-CXX = os.path.join(REPO, "TMessagesProj/jni/voip/org_telegram_messenger_voip_Instance.cpp")
-TGC_H = os.path.join(REPO, "tgcalls/group/GroupAudioCapturePostProcessor.h")
-TGC_C = os.path.join(REPO, "tgcalls/group/GroupAudioCapturePostProcessor.cpp")
-
-def patch_once(path, anchor, add_text, marker):
-with open(path, encoding="utf-8") as f:
-    s = f.read()
-if marker in s:
-    print(f"[skip] {path}")
-    return
-if s.count(anchor) != 1:
-    sys.exit(f"[fail] anchor mismatch in {path}")
-with open(path, "w", encoding="utf-8") as f:
-    f.write(s.replace(anchor, add_text, 1))
-print(f"[ok]   {path}")
-
-patch_once(
-SHARED,
-"public static boolean disableVoiceAudioEffects;",
-"public static boolean disableVoiceAudioEffects;\n    public static boolean aizanRawAudioEnabled = true;",
-"aizanRawAudioEnabled",
-)
-patch_once(
-JAVA,
-"final boolean effects = !SharedConfig.disableVoiceAudioEffects;",
-"final boolean effects = SharedConfig.aizanRawAudioEnabled ? false : !SharedConfig.disableVoiceAudioEffects;",
-"aizanRawAudioEnabled",
-)
-patch_once(
-CXX,
-".isConference = (bool) conference,\n    };",
-".isConference = (bool) conference,\n    };\n    descriptor.outgoingAudioBitrateKbit = 96;",
-"outgoingAudioBitrateKbit = 96",
-)
-patch_once(
-TGC_H,
-"void SetRuntimeSetting(webrtc::AudioProcessing::RuntimeSetting setting) override;\n",
-"void SetRuntimeSetting(webrtc::AudioProcessing::RuntimeSetting setting) override;\n    bool aizanEnabled = true;\n    void applyAizanSaturation(float *samples, int numSamples);\n",
-"applyAizanSaturation",
-)
-patch_once(
-TGC_C,
-"if (_externalAudioSamplesMutex && _externalAudioSamples) {",
-"if (aizanEnabled) { applyAizanSaturation(buffer->channels()[0], (int)buffer->num_frames()); }\n    if (_externalAudioSamplesMutex && _externalAudioSamples) {",
-"applyAizanSaturation",
-)
+from pathlib import Path
+root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+api_id = os.environ.get("TG_API_ID", "").strip()
+api_hash = os.environ.get("TG_API_HASH", "").strip()
+bg = root / "TMessagesProj/build.gradle"
+if bg.exists():
+t = bg.read_text(encoding="utf-8").replace('APP_NAME = "Telegram"', 'APP_NAME = "Aizan Telegram"')
+if api_id: t = t.replace("APP_ID = 0", f"APP_ID = {api_id}")
+if api_hash: t = t.replace('APP_HASH = ""', f'APP_HASH = "{api_hash}"')
+bg.write_text(t, encoding="utf-8")
+sx = root / "TMessagesProj/src/main/res/values/strings.xml"
+if sx.exists():
+sx.write_text(sx.read_text(encoding="utf-8").replace(">Telegram<", ">Aizan Telegram<"), encoding="utf-8")
+hd = root / "TMessagesProj/src/main/java/org/telegram/messenger/aizan"
+hd.mkdir(parents=True, exist_ok=True)
+(hd / "AizanAudioGain.java").write_text("package org.telegram.messenger.aizan;\npublic final class AizanAudioGain {\n  public static volatile boolean enabled = false;\n  public static volatile float gain = 1.0f;\n}\n", encoding="utf-8")
+print("Patched:", root)
