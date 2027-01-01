@@ -1,0 +1,18 @@
+name: Build Aizan Setup
+on:
+workflow_dispatch:
+push:
+branches: [ main ]
+jobs:
+verify:
+runs-on: ubuntu-latest
+steps:
+  - uses: actions/checkout@v4
+  - name: Check secrets & patch
+    env:
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+    run: |
+      test -f patch/apply_aizan_toggle.py
+      test -n "$TG_API_ID" && test -n "$TG_API_HASH"
+      echo "Patch and secrets verified."
