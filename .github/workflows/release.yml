@@ -1,24 +1,66 @@
 name: Aizan APK
-on: [workflow_dispatch]
+
+on:
+  workflow_dispatch:
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Aizan repo
+        uses: actions/checkout@v4
         with:
           path: aizan-repo
-      - run: git clone --depth 1 https://github.com/DrKLO/Telegram.git telegram-src
-      - uses: actions/setup-java@v4
+          submodules: recursive
+
+      - name: Clone Telegram source
+        run: |
+          rm -rf telegram-src
+          git clone --depth 1 --recurse-submodules https://github.com/DrKLO/Telegram.git telegram-src
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - env:
+
+      - name: Apply Aizan patch
+        env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: python3 aizan-repo/patch/apply_aizan_toggle.py telegram-src
-      - working-directory: telegram-src
-        run: chmod +x gradlew && ./gradlew :TMessagesProj:assembleFatApk --no-daemon
-      - uses: actions/upload-artifact@v4
+
+      - name: Clean missing media3 build-logic-settings from settings.gradle
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+
+          p = Path("telegram-src/settings.gradle")
+          if p.exists():
+              lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+              out = []
+              skip_depth = 0
+              for line in lines:
+                  s = line.strip()
+                  if skip_depth > 0:
+                      skip_depth += line.count("{") - line.count("}")
+                      continue
+                  if "build-logic-settings" in line or "gradlebuild.media3-settings-logic" in line:
+                      if "{" in line and "}" not in line:
+                          skip_depth = line.count("{") - line.count("}")
+                      continue
+                  out.append(line)
+              p.write_text("\n".join(out) + "\n", encoding="utf-8")
+          PY
+
+      - name: Build APK
+        working-directory: telegram-src
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj:assembleFatApk --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
           name: aizan-apk
           path: telegram-src/TMessagesProj/build/outputs/apk/**/*.apk
