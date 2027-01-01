@@ -9,33 +9,42 @@ def patch_settings_gradle(settings_path: Path) -> None:
     if not settings_path.exists():
         return
 
-    text = settings_path.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
+    lines = settings_path.read_text(encoding="utf-8", errors="replace").splitlines()
     filtered = []
-    skip_block_depth = 0
+    skip_depth = 0
 
     for line in lines:
         stripped = line.strip()
-
-        if skip_block_depth > 0:
-            skip_block_depth += line.count("{") - line.count("}")
+        if skip_depth > 0:
+            skip_depth += line.count("{") - line.count("}")
             continue
-
         if "build-logic-settings" in line or "gradlebuild.media3-settings-logic" in line:
             if "{" in line and "}" not in line:
-                skip_block_depth = line.count("{") - line.count("}")
+                skip_depth = line.count("{") - line.count("}")
             continue
-
         if "includeMedia3" in stripped:
             continue
-
         filtered.append(line)
 
     updated = "\n".join(filtered)
-    if "includeMedia3" not in updated and "void includeMedia3" not in updated:
+    if "ext.includeMedia3" not in updated and "void includeMedia3" not in updated:
         updated += "\n\next.includeMedia3 = { -> }\n"
 
     settings_path.write_text(updated, encoding="utf-8")
+
+
+def strip_missing_media3_ffmpeg(src: Path) -> None:
+    patterns = [
+        re.compile(r'^.*media3-decoder-ffmpeg.*$', re.MULTILINE),
+        re.compile(r'^.*androidx\.media3:media3-decoder-ffmpeg.*$', re.MULTILINE),
+    ]
+    for gradle_file in list(src.rglob("*.gradle")) + list(src.rglob("*.gradle.kts")):
+        content = gradle_file.read_text(encoding="utf-8", errors="replace")
+        updated = content
+        for pat in patterns:
+            updated = pat.sub("", updated)
+        if updated != content:
+            gradle_file.write_text(updated, encoding="utf-8")
 
 
 def patch_build_vars(src: Path) -> None:
@@ -77,6 +86,7 @@ def main() -> None:
         )
 
     patch_settings_gradle(src / "settings.gradle")
+    strip_missing_media3_ffmpeg(src)
     patch_build_vars(src)
     print(f"Patched {src} successfully")
 
