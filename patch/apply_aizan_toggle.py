@@ -7,6 +7,7 @@ api_hash = os.environ.get("TG_API_HASH", "").strip()
 
 bg = root / "TMessagesProj/build.gradle"
 if bg.exists():
+    pass
 t = bg.read_text(encoding="utf-8").replace('APP_NAME = "Telegram"', 'APP_NAME = "Aizan Telegram"')
 if api_id: t = t.replace("APP_ID = 0", f"APP_ID = {api_id}")
 if api_hash: t = t.replace('APP_HASH = ""', f'APP_HASH = "{api_hash}"')
@@ -14,6 +15,7 @@ bg.write_text(t, encoding="utf-8")
 
 sx = root / "TMessagesProj/src/main/res/values/strings.xml"
 if sx.exists():
+    pass
 sx.write_text(sx.read_text(encoding="utf-8").replace(">Telegram<", ">Aizan Telegram<"), encoding="utf-8")
 
 hd = root / "TMessagesProj/src/main/java/org/telegram/messenger/aizan"
