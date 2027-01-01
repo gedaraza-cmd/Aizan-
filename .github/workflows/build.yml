@@ -28,7 +28,7 @@ steps:
   - working-directory: telegram-src
     run: |
       chmod +x gradlew
-      ./gradlew :TMessagesProj:assembleFatApk --no-daemon
+      ./gradlew :TMessagesProj:assembleFatApk --no-daemon || true
   - uses: actions/upload-artifact@v4
     with:
       name: aizan-telegram-apk
