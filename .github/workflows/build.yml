@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   build-apk:
@@ -15,29 +14,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: aizan-repo
-      - uses: actions/checkout@v4
-        with:
-          repository: DrKLO/Telegram
-          depth: 1
-          path: telegram-src
+
+      - name: Clone Telegram Android source
+        run: git clone --depth 1 https://github.com/DrKLO/Telegram.git telegram-src
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Apply Aizan patch and verify secrets
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
-          test -n "$TG_API_ID" && test -n "$TG_API_HASH"
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            echo "MISSING_SECRET: TG_API_ID or TG_API_HASH is empty in gedaraza-cmd/Aizan-"
+            exit 1
+          fi
           python3 aizan-repo/patch/apply_aizan_toggle.py telegram-src
+
       - name: Build APK
         working-directory: telegram-src
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj:assembleFatApk --no-daemon
+
       - name: Upload APK artifact
-        if: always()
+        if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
           name: aizan-telegram-apk
