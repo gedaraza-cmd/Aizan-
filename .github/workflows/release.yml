@@ -34,7 +34,17 @@ jobs:
         working-directory: telegram-src
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj:assembleFatApk --no-daemon --stacktrace
+          TASKS_OUT=$(./gradlew :TMessagesProj:tasks --all --no-daemon 2>/dev/null || true)
+          if echo "$TASKS_OUT" | grep -q "assembleFatApk"; then
+            ./gradlew :TMessagesProj:assembleFatApk --no-daemon --stacktrace
+          elif echo "$TASKS_OUT" | grep -q "assembleAfatRelease"; then
+            ./gradlew :TMessagesProj:assembleAfatRelease --no-daemon --stacktrace
+          elif echo "$TASKS_OUT" | grep -q "assembleRelease"; then
+            ./gradlew :TMessagesProj:assembleRelease --no-daemon --stacktrace
+          else
+            ./gradlew tasks --no-daemon | grep -iE "assemble|apk" | head -n 40
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
